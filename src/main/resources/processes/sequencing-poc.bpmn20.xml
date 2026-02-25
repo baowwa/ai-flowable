@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL"
+             xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+             xmlns:flowable="http://flowable.org/bpmn"
+             targetNamespace="http://www.example.com/sequencing">
+
+    <process id="sequencingPocProcess" name="Sequencing POC Process" isExecutable="true">
+        <startEvent id="startEvent" name="Start"/>
+        <sequenceFlow id="flowStartToInit" sourceRef="startEvent" targetRef="initCaseTask"/>
+
+        <serviceTask id="initCaseTask"
+                     name="Init Sequencing Case"
+                     flowable:delegateExpression="${initSequencingCaseDelegate}"/>
+        <sequenceFlow id="flowInitToNodeTask" sourceRef="initCaseTask" targetRef="nodeFormTask"/>
+
+        <userTask id="nodeFormTask" name="Node Form Task">
+            <extensionElements>
+                <flowable:taskListener event="create" delegateExpression="${nodeTaskCreateListener}"/>
+            </extensionElements>
+        </userTask>
+        <sequenceFlow id="flowNodeTaskToAdvance" sourceRef="nodeFormTask" targetRef="advanceNodeTask"/>
+
+        <serviceTask id="advanceNodeTask"
+                     name="Advance Node"
+                     flowable:delegateExpression="${advanceNodeDelegate}"/>
+        <sequenceFlow id="flowAdvanceToGateway" sourceRef="advanceNodeTask" targetRef="hasNextGateway"/>
+
+        <exclusiveGateway id="hasNextGateway" name="Has Next Node" default="flowGatewayToEnd"/>
+        <sequenceFlow id="flowGatewayToNodeTask" sourceRef="hasNextGateway" targetRef="nodeFormTask">
+            <conditionExpression xsi:type="tFormalExpression"><![CDATA[${hasNextNode == true}]]></conditionExpression>
+        </sequenceFlow>
+        <sequenceFlow id="flowGatewayToEnd" sourceRef="hasNextGateway" targetRef="endEvent"/>
+
+        <endEvent id="endEvent" name="End"/>
+    </process>
+</definitions>

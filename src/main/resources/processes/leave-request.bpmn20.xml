@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL"
+             xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+             xmlns:flowable="http://flowable.org/bpmn"
+             targetNamespace="http://www.example.com/flowable">
+
+    <process id="leaveApprovalProcess" name="Leave Approval Process" isExecutable="true">
+        <startEvent id="startEvent" name="Start"/>
+        <sequenceFlow id="flowStartToApproval" sourceRef="startEvent" targetRef="managerApprovalTask"/>
+
+        <userTask id="managerApprovalTask" name="Manager Approval" flowable:assignee="manager">
+            <extensionElements>
+                <flowable:taskListener event="create"
+                                       class="com.example.aiflowable.flowable.listener.ManagerApprovalTaskAuditListener"/>
+                <flowable:taskListener event="complete"
+                                       class="com.example.aiflowable.flowable.listener.ManagerApprovalTaskAuditListener"/>
+            </extensionElements>
+        </userTask>
+        <sequenceFlow id="flowApprovalToGateway" sourceRef="managerApprovalTask" targetRef="approvalGateway"/>
+
+        <exclusiveGateway id="approvalGateway" name="Approval Decision" default="flowGatewayToRejectedEnd"/>
+
+        <sequenceFlow id="flowGatewayToNotifyApproved" sourceRef="approvalGateway" targetRef="notifyApprovedTask">
+            <conditionExpression xsi:type="tFormalExpression"><![CDATA[${approved == true}]]></conditionExpression>
+        </sequenceFlow>
+        <serviceTask id="notifyApprovedTask"
+                     name="Notify Approved Result"
+                     flowable:class="com.example.aiflowable.flowable.delegate.LeaveApprovedNotificationDelegate"/>
+        <sequenceFlow id="flowNotifyApprovedToEnd" sourceRef="notifyApprovedTask" targetRef="approvedEndEvent"/>
+        <sequenceFlow id="flowGatewayToRejectedEnd" sourceRef="approvalGateway" targetRef="rejectedEndEvent"/>
+
+        <endEvent id="approvedEndEvent" name="Approved End"/>
+        <endEvent id="rejectedEndEvent" name="Rejected End"/>
+    </process>
+</definitions>
