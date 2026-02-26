@@ -73,6 +73,24 @@
 5. 若数据库中无表，按 MySQL 脚本创建 `ACT_*` 等表。
 6. Tomcat 监听 `8081`，接口 `GET /api/ping` 可访问。
 
+### 系统执行流程图
+
+```mermaid
+flowchart TD
+    A[运行 mvn spring-boot:run] --> B[Spring Boot 启动]
+    B --> C[读取 application.yml]
+    C --> D[创建 DataSource 连接 MySQL]
+    D --> E[Flowable 自动配置生效]
+    E --> F[创建 ProcessEngine]
+    F --> G{ACT_* 表是否存在?}
+    G -- 否 --> H[自动建表/更新表结构]
+    G -- 是 --> I[继续启动]
+    H --> I
+    I --> J[Tomcat 监听 8081]
+    J --> K[GET /api/ping 返回 pong]
+```
+![img.png](img.png)
+
 ## 6. 今天你应该能独立做的检查
 
 1. 检查 MySQL 容器是否启动：`docker ps | grep mysql-bao`

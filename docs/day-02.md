@@ -23,6 +23,39 @@
 3. `RuntimeService` 负责启动流程实例，`TaskService` 负责查询与完成用户任务，`RepositoryService` 用于查流程定义。
 4. 最小可运行流程可以先从 `StartEvent -> UserTask -> EndEvent` 起步，不要一开始引入网关/监听器。
 
+补充说明：
+`Process Definition` 就是 BPMN 的流程定义文件（也就是 `.bpmn20.xml`），可视化拖拽工具最终会生成/保存为这类 XML 文件供 Flowable 部署。
+
+### Flowable 基本工作流程时序图
+
+```mermaid
+sequenceDiagram
+    participant App as Spring Boot 应用
+    participant Repo as RepositoryService
+    participant Runtime as RuntimeService
+    participant Task as TaskService
+    participant Flowable as Flowable 引擎
+    participant DB as MySQL (ACT_*)
+
+    App->>Flowable: 启动应用（自动部署 BPMN）
+    Flowable->>Repo: 部署流程定义
+    Repo->>DB: ACT_RE_DEPLOYMENT + ACT_RE_PROCDEF
+    DB-->>Repo: 定义已保存
+
+    App->>Runtime: startProcessInstanceByKey
+    Runtime->>DB: ACT_RU_EXECUTION + ACT_RU_TASK
+    DB-->>Runtime: 实例与待办已创建
+
+    App->>Task: 查询待办任务
+    Task->>DB: ACT_RU_TASK
+    DB-->>Task: 返回任务列表
+
+    App->>Task: complete(taskId, variables)
+    Task->>DB: ACT_RU_TASK 删除 + ACT_HI_* 归档
+    DB-->>Task: 任务完成
+```
+
+
 ## 4. 代码怎么读
 
 ### 4.1 先看 BPMN 定义

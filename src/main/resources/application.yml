@@ -8,7 +8,9 @@ spring:
     baseline-on-migrate: true
 
 flowable:
+#  启动时自动创建/更新 Flowable 的 ACT_* 表结构，适合开发/POC，生产环境一般改为 false 或 validate 并用 Flyway/Liquibase 管理。
   database-schema-update: true
+#  关闭异步执行器（Job Executor），异步任务、定时器、定时边界事件等需要 Job Executor 执行；关闭后这些作业不会自动跑。
   async-executor-activate: false
 
 server:

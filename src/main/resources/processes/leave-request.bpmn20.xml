@@ -4,32 +4,45 @@
              xmlns:flowable="http://flowable.org/bpmn"
              targetNamespace="http://www.example.com/flowable">
 
+    <!-- 流程定义：请假审批流程，必须可执行 -->
     <process id="leaveApprovalProcess" name="Leave Approval Process" isExecutable="true">
+        <!-- 开始事件 -->
         <startEvent id="startEvent" name="Start"/>
+        <!-- 从开始事件流向审批任务的连线 -->
         <sequenceFlow id="flowStartToApproval" sourceRef="startEvent" targetRef="managerApprovalTask"/>
-
+        <!-- 用户任务：经理审批，默认分配给 manager -->
         <userTask id="managerApprovalTask" name="Manager Approval" flowable:assignee="manager">
+            <!-- 扩展元素：任务监听器配置容器 -->
             <extensionElements>
-                <flowable:taskListener event="create"
-                                       class="com.example.aiflowable.flowable.listener.ManagerApprovalTaskAuditListener"/>
-                <flowable:taskListener event="complete"
-                                       class="com.example.aiflowable.flowable.listener.ManagerApprovalTaskAuditListener"/>
+                <!-- 任务监听器：任务创建事件与实现类 -->
+                <flowable:taskListener event="create" class="com.example.aiflowable.flowable.listener.ManagerApprovalTaskAuditListener"/>
+                <!-- 任务监听器：任务完成事件与实现类 -->
+                <flowable:taskListener event="complete" class="com.example.aiflowable.flowable.listener.ManagerApprovalTaskAuditListener"/>
+            <!-- 结束扩展元素 -->
             </extensionElements>
+        <!-- 结束用户任务 -->
         </userTask>
+        <!-- 从审批任务流向网关的连线 -->
         <sequenceFlow id="flowApprovalToGateway" sourceRef="managerApprovalTask" targetRef="approvalGateway"/>
-
+        <!-- 排他网关：审批决策，默认走驳回 -->
         <exclusiveGateway id="approvalGateway" name="Approval Decision" default="flowGatewayToRejectedEnd"/>
-
+        <!-- 通过分支连线，指向通知服务任务 -->
         <sequenceFlow id="flowGatewayToNotifyApproved" sourceRef="approvalGateway" targetRef="notifyApprovedTask">
+            <!-- 通过条件表达式 approved == true -->
             <conditionExpression xsi:type="tFormalExpression"><![CDATA[${approved == true}]]></conditionExpression>
+        <!-- 结束通过分支连线 -->
         </sequenceFlow>
-        <serviceTask id="notifyApprovedTask"
-                     name="Notify Approved Result"
-                     flowable:class="com.example.aiflowable.flowable.delegate.LeaveApprovedNotificationDelegate"/>
+        <!-- 服务任务：审批通过通知 -->
+        <serviceTask id="notifyApprovedTask" name="Notify Approved Result" flowable:class="com.example.aiflowable.flowable.delegate.LeaveApprovedNotificationDelegate"/>
+        <!-- 通知服务任务到通过结束事件 -->
         <sequenceFlow id="flowNotifyApprovedToEnd" sourceRef="notifyApprovedTask" targetRef="approvedEndEvent"/>
+        <!-- 驳回分支连线，指向驳回结束事件 -->
         <sequenceFlow id="flowGatewayToRejectedEnd" sourceRef="approvalGateway" targetRef="rejectedEndEvent"/>
-
+        <!-- 通过结束事件 -->
         <endEvent id="approvedEndEvent" name="Approved End"/>
+        <!-- 驳回结束事件 -->
         <endEvent id="rejectedEndEvent" name="Rejected End"/>
+    <!-- 结束流程定义 -->
     </process>
+<!-- 结束 definitions 根元素 -->
 </definitions>

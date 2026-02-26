@@ -1,36 +1,25 @@
 package com.example.aiflowable.web;
 
+import org.flowable.engine.HistoryService;
 import org.flowable.engine.RepositoryService;
 import org.flowable.engine.RuntimeService;
 import org.flowable.engine.TaskService;
-import org.flowable.engine.HistoryService;
 import org.flowable.engine.history.HistoricProcessInstance;
-import org.flowable.engine.repository.ProcessDefinition;
 import org.flowable.engine.runtime.ProcessInstance;
 import org.flowable.task.api.Task;
 import org.flowable.variable.api.history.HistoricVariableInstance;
 import org.springframework.http.HttpStatus;
 import org.springframework.util.StringUtils;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.ResponseStatus;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
-import java.util.Collections;
-import java.util.HashMap;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 
 @RestController
 @RequestMapping("/api/process/leave")
 public class LeaveProcessController {
 
+    // 固定 BPMN 流程 key，用于查询定义与启动实例
     private static final String PROCESS_KEY = "leaveApprovalProcess";
 
     private final RepositoryService repositoryService;
@@ -52,6 +41,7 @@ public class LeaveProcessController {
 
     @GetMapping("/definitions")
     public List<ProcessDefinitionResponse> definitions() {
+        // 返回该流程最新版本的定义信息
         return repositoryService.createProcessDefinitionQuery()
             .processDefinitionKey(PROCESS_KEY)
             .latestVersion()
@@ -69,6 +59,7 @@ public class LeaveProcessController {
 
     @PostMapping("/start")
     public StartProcessResponse start(@RequestBody(required = false) StartProcessRequest request) {
+        // 组装流程变量（允许请求体为空）
         Map<String, Object> variables = new HashMap<>();
         if (request != null) {
             if (StringUtils.hasText(request.employee())) {
@@ -79,12 +70,14 @@ public class LeaveProcessController {
             }
         }
 
+        // 启动流程实例并返回实例 ID
         ProcessInstance processInstance = runtimeService.startProcessInstanceByKey(PROCESS_KEY, variables);
         return new StartProcessResponse(processInstance.getId(), processInstance.getProcessDefinitionId());
     }
 
     @GetMapping("/tasks")
     public List<TaskResponse> tasks(@RequestParam(required = false) String assignee) {
+        // 查询待办任务，支持按处理人过滤
         var query = taskService.createTaskQuery()
             .processDefinitionKey(PROCESS_KEY)
             .orderByTaskCreateTime()
@@ -111,6 +104,7 @@ public class LeaveProcessController {
         @PathVariable String taskId,
         @RequestBody(required = false) CompleteTaskRequest request
     ) {
+        // 只允许完成该流程定义下的任务
         Task task = taskService.createTaskQuery()
             .taskId(taskId)
             .processDefinitionKey(PROCESS_KEY)
@@ -120,6 +114,7 @@ public class LeaveProcessController {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Task not found: " + taskId);
         }
 
+        // 透传提交的变量（可为空）
         Map<String, Object> variables = request == null || request.variables() == null
             ? Collections.emptyMap()
             : request.variables();
@@ -129,6 +124,7 @@ public class LeaveProcessController {
 
     @GetMapping("/instances/{processInstanceId}")
     public ProcessInstanceStatusResponse instance(@PathVariable String processInstanceId) {
+        // 运行态用 RuntimeService，结束态用 HistoryService
         ProcessInstance runningInstance = runtimeService.createProcessInstanceQuery()
             .processInstanceId(processInstanceId)
             .singleResult();
@@ -144,6 +140,7 @@ public class LeaveProcessController {
         }
 
         boolean isRunning = runningInstance != null;
+        // 统一封装实例状态与时间信息
         String status = isRunning ? "RUNNING" : "COMPLETED";
         String processDefinitionId = isRunning
             ? runningInstance.getProcessDefinitionId()
@@ -170,6 +167,7 @@ public class LeaveProcessController {
 
     @GetMapping("/instances/{processInstanceId}/variables")
     public ProcessInstanceVariablesResponse variables(@PathVariable String processInstanceId) {
+        // 变量统一从历史表读取，覆盖运行态与已结束实例
         HistoricProcessInstance historicInstance = historyService.createHistoricProcessInstanceQuery()
             .processInstanceId(processInstanceId)
             .singleResult();
@@ -185,6 +183,7 @@ public class LeaveProcessController {
         }
 
         Map<String, Object> variables = new LinkedHashMap<>();
+        // 按变量名排序，保证输出顺序稳定
         List<HistoricVariableInstance> historicVariables = historyService.createHistoricVariableInstanceQuery()
             .processInstanceId(processInstanceId)
             .orderByVariableName()
@@ -202,6 +201,7 @@ public class LeaveProcessController {
             return "PENDING";
         }
 
+        // 通过历史结束节点判断审批结果
         long approvedCount = historyService.createHistoricActivityInstanceQuery()
             .processInstanceId(processInstanceId)
             .activityId("approvedEndEvent")
